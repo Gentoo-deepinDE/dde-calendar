@@ -22,6 +22,7 @@
 #include <DRadioButton>
 #include <DLabel>
 
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QShortcut>
@@ -30,6 +31,10 @@
 #include <QTimer>
 
 const int  dialog_width = 468;      //对话框宽度
+constexpr int kDateTimeColumnGap = 8;
+constexpr int kDateTimeRowGap = 6;
+constexpr int kDateEditWidth = 210;
+constexpr int kTimeEditWidth = 150;
 
 DGUI_USE_NAMESPACE
 CScheduleDlg::CScheduleDlg(int type, QWidget *parent, const bool isAllDay)
@@ -124,6 +129,10 @@ void CScheduleDlg::setData(const DSchedule::Ptr &info)
 
     m_currentDate = info->dtStart();
     m_EndDate = info->dtEnd();
+
+    updateEndTimeListAndTimeDiff(m_currentDate, m_EndDate);
+    slotallDayStateChanged(info->allDay());
+
     if (info->lunar()) {
         qCDebug(ClientLogger) << "Setting lunar calendar mode";
         m_lunarRadioBtn->click();
@@ -132,8 +141,6 @@ void CScheduleDlg::setData(const DSchedule::Ptr &info)
         m_solarRadioBtn->click();
     }
 
-    updateEndTimeListAndTimeDiff(m_currentDate, m_EndDate);
-    slotallDayStateChanged(info->allDay());
     //根据是否为农历更新重复选项
     updateRepeatCombox(info->lunar());
     initRmindRpeatUI();
@@ -620,6 +627,7 @@ void CScheduleDlg::slotallDayStateChanged(int state)
             m_endTimeEdit->setTime(QTime(23, 59));
         }
     }
+    resize();
 }
 
 void CScheduleDlg::slotbRpeatactivated(int index)
@@ -663,6 +671,7 @@ void CScheduleDlg::sloteRpeatactivated(int index)
         m_endRepeatDate->setEditCursorPos(0);
     }
     setOkBtnEnabled();
+    resize();
 }
 
 void CScheduleDlg::slotJobComboBoxEditingFinished()
@@ -1110,9 +1119,12 @@ void CScheduleDlg::initUI()
 
     //开始时间
     {
-        QHBoxLayout *beginLabellayout = new QHBoxLayout;
-        beginLabellayout->setSpacing(0);
-        beginLabellayout->setContentsMargins(0, 0, 0, 0);
+        m_beginDateTimeLayout = new QGridLayout;
+        m_beginDateTimeLayout->setContentsMargins(0, 0, 0, 0);
+        m_beginDateTimeLayout->setHorizontalSpacing(0);
+        m_beginDateTimeLayout->setVerticalSpacing(kDateTimeRowGap);
+        m_beginDateTimeLayout->setColumnMinimumWidth(2, kDateTimeColumnGap);
+        m_beginDateTimeLayout->setColumnStretch(4, 1);
         m_beginTimeLabel = new QLabel(this);
         m_beginTimeLabel->setToolTip(tr("Starts"));
         DFontSizeManager::instance()->bind(m_beginTimeLabel, DFontSizeManager::T6);
@@ -1128,32 +1140,33 @@ void CScheduleDlg::initUI()
         //设置对象名称和辅助显示名称
         m_beginDateEdit->setObjectName("ScheduleBeginDateEdit");
         m_beginDateEdit->setAccessibleName("ScheduleBeginDateEdit");
-        m_beginDateEdit->setFixedSize(210, item_Fixed_Height);
+        m_beginDateEdit->setFixedSize(kDateEditWidth, item_Fixed_Height);
         m_beginDateEdit->setCalendarPopup(true);
 
         m_beginTimeEdit = new CTimeEdit(this);
         //设置对象名称和辅助显示名称
         m_beginTimeEdit->setObjectName("ScheduleBeginTimeEdit");
         m_beginTimeEdit->setAccessibleName("ScheduleBeginTimeEdit");
-        m_beginTimeEdit->setFixedSize(150, item_Fixed_Height);
+        m_beginTimeEdit->setFixedSize(kTimeEditWidth, item_Fixed_Height);
 
-        beginLabellayout->addWidget(m_beginTimeLabel);
-        beginLabellayout->addWidget(m_beginDateEdit);
-        beginLabellayout->addSpacing(8);
-        beginLabellayout->addWidget(m_beginTimeEdit);
-        beginLabellayout->addStretch();
+        m_beginDateTimeLayout->addWidget(m_beginTimeLabel, 0, 0);
+        m_beginDateTimeLayout->addWidget(m_beginDateEdit, 0, 1);
+        m_beginDateTimeLayout->addWidget(m_beginTimeEdit, 0, 3);
 
         QWidget *widget = new QWidget;
-        widget->setLayout(beginLabellayout);
-        widget->setFixedHeight(item_Fixed_Height);
+        widget->setLayout(m_beginDateTimeLayout);
+        widget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
         maintlayout->addWidget(widget);
     }
 
     //结束时间
     {
-        QHBoxLayout *enQLabellayout = new QHBoxLayout;
-        enQLabellayout->setSpacing(0);
-        enQLabellayout->setContentsMargins(0, 0, 0, 0);
+        m_endDateTimeLayout = new QGridLayout;
+        m_endDateTimeLayout->setContentsMargins(0, 0, 0, 0);
+        m_endDateTimeLayout->setHorizontalSpacing(0);
+        m_endDateTimeLayout->setVerticalSpacing(kDateTimeRowGap);
+        m_endDateTimeLayout->setColumnMinimumWidth(2, kDateTimeColumnGap);
+        m_endDateTimeLayout->setColumnStretch(4, 1);
         m_endTimeLabel = new QLabel(this);
         m_endTimeLabel->setToolTip(tr("Ends"));
         DFontSizeManager::instance()->bind(m_endTimeLabel, DFontSizeManager::T6);
@@ -1169,24 +1182,22 @@ void CScheduleDlg::initUI()
         //设置对象名称和辅助显示名称
         m_endDateEdit->setObjectName("ScheduleEndDateEdit");
         m_endDateEdit->setAccessibleName("ScheduleEndDateEdit");
-        m_endDateEdit->setFixedSize(210, item_Fixed_Height);
+        m_endDateEdit->setFixedSize(kDateEditWidth, item_Fixed_Height);
         m_endDateEdit->setCalendarPopup(true);
 
         m_endTimeEdit = new CTimeEdit(this);
         //设置对象名称和辅助显示名称
         m_endTimeEdit->setObjectName("ScheduleEndTimeEdit");
         m_endTimeEdit->setAccessibleName("ScheduleEndTimeEdit");
-        m_endTimeEdit->setFixedSize(150, item_Fixed_Height);
+        m_endTimeEdit->setFixedSize(kTimeEditWidth, item_Fixed_Height);
 
-        enQLabellayout->addWidget(m_endTimeLabel);
-        enQLabellayout->addWidget(m_endDateEdit);
-        enQLabellayout->addSpacing(8);
+        m_endDateTimeLayout->addWidget(m_endTimeLabel, 0, 0);
+        m_endDateTimeLayout->addWidget(m_endDateEdit, 0, 1);
+        m_endDateTimeLayout->addWidget(m_endTimeEdit, 0, 3);
 
-        enQLabellayout->addWidget(m_endTimeEdit);
-        enQLabellayout->addStretch();
         QWidget *widget = new QWidget;
-        widget->setLayout(enQLabellayout);
-        widget->setFixedHeight(item_Fixed_Height);
+        widget->setLayout(m_endDateTimeLayout);
+        widget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
         maintlayout->addWidget(widget);
     }
 
@@ -1258,9 +1269,12 @@ void CScheduleDlg::initUI()
 
     //结束重复
     {
-        QHBoxLayout *endrepeatLabellayout = new QHBoxLayout;
-        endrepeatLabellayout->setSpacing(0);
-        endrepeatLabellayout->setContentsMargins(0, 0, 0, 0);
+        m_endRepeatLayout = new QGridLayout;
+        m_endRepeatLayout->setContentsMargins(0, 0, 0, 0);
+        m_endRepeatLayout->setHorizontalSpacing(0);
+        m_endRepeatLayout->setVerticalSpacing(kDateTimeRowGap);
+        m_endRepeatLayout->setColumnMinimumWidth(2, kDateTimeColumnGap);
+        m_endRepeatLayout->setColumnStretch(4, 1);
         m_endrepeatLabel = new QLabel();
         DFontSizeManager::instance()->bind(m_endrepeatLabel, DFontSizeManager::T6);
         QFontMetrics fontWidth_endrepeatLabel(mlabelF);
@@ -1279,9 +1293,8 @@ void CScheduleDlg::initUI()
         m_endrepeatCombox->addItem(tr("Never"));
         m_endrepeatCombox->addItem(tr("After"));
         m_endrepeatCombox->addItem(tr("On"));
-        endrepeatLabellayout->addWidget(m_endrepeatLabel);
-        endrepeatLabellayout->addWidget(m_endrepeatCombox);
-        endrepeatLabellayout->addSpacing(8);
+        m_endRepeatLayout->addWidget(m_endrepeatLabel, 0, 0);
+        m_endRepeatLayout->addWidget(m_endrepeatCombox, 0, 1);
 
         QHBoxLayout *endrepeattimeslayout = new QHBoxLayout;
         endrepeattimeslayout->setSpacing(0);
@@ -1311,7 +1324,7 @@ void CScheduleDlg::initUI()
         m_endrepeattimesWidget->setLayout(endrepeattimeslayout);
         m_endrepeattimesWidget->setVisible(false);
         m_endrepeattimesWidget->setFixedSize(150, item_Fixed_Height);
-        endrepeatLabellayout->addWidget(m_endrepeattimesWidget);
+        m_endRepeatLayout->addWidget(m_endrepeattimesWidget, 0, 3);
 
         m_endRepeatDate = new CDateEdit;
         //设置对象名称和辅助显示名称
@@ -1325,8 +1338,7 @@ void CScheduleDlg::initUI()
         QFont enddatefont;
         enddatefont.setWeight(QFont::Medium);
         m_endRepeatDate->setFont(enddatefont);
-        endrepeatLabellayout->addWidget(m_endRepeatDate);
-        endrepeatLabellayout->addStretch();
+        m_endRepeatLayout->addWidget(m_endRepeatDate, 0, 3);
         m_endRepeatDate->setVisible(false);
         //设置最大日期
         m_endRepeatDate->setMaximumDate(QDate(2100, 12, 31));
@@ -1334,8 +1346,8 @@ void CScheduleDlg::initUI()
         //设置对象名称和辅助显示名称
         m_endrepeatWidget->setObjectName("EndRepeatDateWidget");
         m_endrepeatWidget->setAccessibleName("EndRepeatDateWidget");
-        m_endrepeatWidget->setLayout(endrepeatLabellayout);
-        m_endrepeatWidget->setFixedHeight(item_Fixed_Height);
+        m_endrepeatWidget->setLayout(m_endRepeatLayout);
+        m_endrepeatWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
         maintlayout->addWidget(m_endrepeatWidget);
         m_endrepeatWidget->setVisible(false);
     }
@@ -1448,8 +1460,9 @@ void CScheduleDlg::slotAccountUpdate()
         QString label = account->accountType() == DAccount::Account_Local
             ? tr("Local calendar")
             : (account->accountType() == DAccount::Account_UnionID
-                ? tr("UOS ID")
-                : account->displayName());
+                ? account->accountName()
+                : (account->displayName().isEmpty() ? account->accountName()
+                                                    : account->displayName()));
         if (account->accountType() == DAccount::Account_CalDav) {
             const DCalDavAccountStatus status = gAccountManager->getCalDavAccountStatus(account->accountID());
             label = DCalDavProviderProfile::accountDisplayName(
@@ -1705,6 +1718,9 @@ void CScheduleDlg::setShowState(bool jobIsLunar)
         qCDebug(ClientLogger) << "Setting solar radio button checked";
         m_solarRadioBtn->setChecked(true);
     }
+
+    updateDateTimeLayout(jobIsLunar && isShowLunar());
+    resize();
 }
 
 void CScheduleDlg::setWidgetEnabled(bool isEnabled)
@@ -1765,6 +1781,33 @@ void CScheduleDlg::resetColor(const AccountItem::Ptr &account)
     m_colorSeletorWideget->setSelectedColorById(colorNum);
 }
 
+void CScheduleDlg::updateDateTimeLayout(bool showLunar)
+{
+    const int fullDateWidth = kDateEditWidth + kDateTimeColumnGap + kTimeEditWidth;
+    const auto updateRow = [showLunar, fullDateWidth](QGridLayout *layout, CDateEdit *date, CTimeEdit *time) {
+        layout->removeWidget(date);
+        layout->removeWidget(time);
+        date->setFixedWidth(showLunar ? fullDateWidth : kDateEditWidth);
+        layout->addWidget(date, 0, 1, 1, showLunar ? 3 : 1, Qt::AlignLeft);
+        if (showLunar) {
+            layout->addWidget(time, 1, 1, Qt::AlignLeft);
+        } else {
+            layout->addWidget(time, 0, 3);
+        }
+    };
+    updateRow(m_beginDateTimeLayout, m_beginDateEdit, m_beginTimeEdit);
+    updateRow(m_endDateTimeLayout, m_endDateEdit, m_endTimeEdit);
+
+    m_endRepeatLayout->removeWidget(m_endRepeatDate);
+    m_endRepeatDate->setFixedWidth(showLunar ? fullDateWidth : kTimeEditWidth);
+    if (showLunar) {
+        m_endRepeatLayout->addWidget(m_endRepeatDate, 1, 1, 1, 3, Qt::AlignLeft);
+    } else {
+        m_endRepeatLayout->addWidget(m_endRepeatDate, 0, 3);
+    }
+    m_lunarDateTimeLayout = showLunar;
+}
+
 void CScheduleDlg::resize()
 {
     qCDebug(ClientLogger) << "Resizing dialog based on visible widgets";
@@ -1778,7 +1821,17 @@ void CScheduleDlg::resize()
         qCDebug(ClientLogger) << "Color selector widget visible, adding height";
         h += 18 + 10;
     }
-    // h accounts for optional controls.
+    if (m_lunarDateTimeLayout) {
+        if (!m_beginTimeEdit->isHidden()) {
+            h += m_beginTimeEdit->height() + kDateTimeRowGap;
+        }
+        if (!m_endTimeEdit->isHidden()) {
+            h += m_endTimeEdit->height() + kDateTimeRowGap;
+        }
+        if (m_endrepeatWidget->isVisible() && !m_endRepeatDate->isHidden()) {
+            h += m_endRepeatDate->height() + kDateTimeRowGap;
+        }
+    }
     qCDebug(ClientLogger) << "Setting dialog size:" << dialog_width << "x" << (603 + h);
     setFixedSize(dialog_width, 603 + h);
 }

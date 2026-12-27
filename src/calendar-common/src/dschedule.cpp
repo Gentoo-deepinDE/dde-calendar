@@ -136,7 +136,7 @@ bool DSchedule::operator==(const DSchedule &schedule) const
 bool operator<(const DSchedule::Ptr &s1, const DSchedule::Ptr &s2)
 {
     if (s1.isNull() || s2.isNull()) {
-        return false;
+        return s1.isNull() && !s2.isNull();
     }
     return *s1.data() < *s2.data();
 }
@@ -155,7 +155,7 @@ bool DSchedule::operator<(const DSchedule &schedule) const
     if (this->summary() != schedule.summary()) {
         return this->summary() < schedule.summary();
     }
-    return true;
+    return false;
 }
 
 void DSchedule::setAlarmType(const DSchedule::AlarmType &alarmType)
@@ -598,7 +598,8 @@ QList<QDateTime> DSchedule::recurrenceStarts(const QDateTime &from, const QDateT
         return recurrence()->timesInInterval(from, through);
     }
 
-    LunarDateInfo dates(rule, dtStart().secsTo(dtEnd()));
+    const qint64 intervalDays = qMax<qint64>(0, dtStart().date().daysTo(dtEnd().date()));
+    LunarDateInfo dates(rule, intervalDays);
     QList<QDateTime> starts;
     const auto days = dates.getRRuleStartDate(from.date(), through.date(), dtStart().date());
     for (const auto &day : days) {
@@ -939,7 +940,9 @@ QMap<QDate, DSchedule::List> DSchedule::convertSchedules(const DScheduleQueryPar
             if (schedule->lunar() && schedule->recurrence()->defaultRRuleConst()) {
 
                 //农历重复日程计算
-                LunarDateInfo lunardate(schedule->recurrence()->defaultRRuleConst(), interval);
+                const qint64 intervalDays = qMax<qint64>(
+                    0, schedule->dtStart().date().daysTo(schedule->dtEnd().date()));
+                LunarDateInfo lunardate(schedule->recurrence()->defaultRRuleConst(), intervalDays);
 
                 QMap<int, QDate> ruleStartDate = lunardate.getRRuleStartDate(dtStart.date(), dtEnd.date(), schedule->dtStart().date());
 

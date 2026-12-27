@@ -1668,7 +1668,7 @@ DCalendarGeneralSettings::Ptr DAccountManageModule::getGeneralSettings()
             auto shortTimeFormat = m_reginFormatConfig->value(shortTimeFormat_key).toString();
             if (shortTimeFormat.isEmpty()) {
                 qWarning() << "Unable to short time format from control center config file";
-            } else if (shortTimeFormat.contains("ap")) {
+            } else if (shortTimeFormat.contains(QStringLiteral("ap"), Qt::CaseInsensitive)) {
                 cg->setTimeShowType(DCalendarGeneralSettings::Twelve);
             } else {
                 cg->setTimeShowType(DCalendarGeneralSettings::TwentyFour);
@@ -1722,6 +1722,16 @@ void DAccountManageModule::setFirstDayOfWeekSource(const DCalendarGeneralSetting
 {
     qCDebug(ServiceLogger) << "Setting first day of week source to:" << source;
     m_settings.setValue(firstDayOfWeekSource_key, source);
+    if (m_generalSetting && source == DCalendarGeneralSettings::Source_Database) {
+        bool readOk = false;
+        DCalendarGeneralSettings::Ptr savedSetting =
+            m_accountManagerDB->getCalendarGeneralSettings(&readOk);
+        if (readOk && savedSetting) {
+            m_generalSetting->setFirstDayOfWeek(savedSetting->firstDayOfWeek());
+        } else {
+            qCWarning(ServiceLogger) << "Failed to read saved first day of week; keeping current value";
+        }
+    }
     emit firstDayOfWeekChange();
 }
 
@@ -1736,6 +1746,16 @@ void DAccountManageModule::setTimeFormatTypeSource(const DCalendarGeneralSetting
 {
     qCDebug(ServiceLogger) << "Setting time format type source to:" << source;
     m_settings.setValue(shortTimeFormatSource_key, source);
+    if (m_generalSetting && source == DCalendarGeneralSettings::Source_Database) {
+        bool readOk = false;
+        DCalendarGeneralSettings::Ptr savedSetting =
+            m_accountManagerDB->getCalendarGeneralSettings(&readOk);
+        if (readOk && savedSetting) {
+            m_generalSetting->setTimeShowType(savedSetting->timeShowType());
+        } else {
+            qCWarning(ServiceLogger) << "Failed to read saved time format; keeping current value";
+        }
+    }
     emit timeFormatTypeChange();
 }
 
@@ -1859,7 +1879,7 @@ void DAccountManageModule::slotSettingChange()
     if (newSetting->timeShowType() != m_generalSetting->timeShowType()) {
         qCDebug(ServiceLogger) << "Time format type changed from" << m_generalSetting->timeShowType() 
                               << "to" << newSetting->timeShowType();
-        m_generalSetting->setTimeShowType(m_generalSetting->timeShowType());
+        m_generalSetting->setTimeShowType(newSetting->timeShowType());
         emit timeFormatTypeChange();
     }
 }

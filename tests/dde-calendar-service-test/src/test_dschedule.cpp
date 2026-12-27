@@ -200,7 +200,7 @@ TEST(DSchedule, OperatorLessThanComparesByDtStart)
     EXPECT_FALSE(later < earlier);
 }
 
-TEST(DSchedule, OperatorLessThanReturnsTrueWhenEqual)
+TEST(DSchedule, OperatorLessThanReturnsFalseWhenEqual)
 {
     DSchedule a;
     a.setAllDay(false);
@@ -210,8 +210,8 @@ TEST(DSchedule, OperatorLessThanReturnsTrueWhenEqual)
     b.setAllDay(false);
     b.setDtStart(QDateTime(QDate(2025, 1, 1), QTime(8, 0, 0)));
 
-    // When all fields are equal, operator< returns true
-    EXPECT_TRUE(a < b);
+    // Equal values must not compare less than each other.
+    EXPECT_FALSE(a < b);
 }
 
 // ---- Alarm type ----
@@ -807,13 +807,13 @@ TEST(DSchedule, PtrOperatorLessThanBothNullReturnsFalse)
     EXPECT_FALSE(null1 < null2);
 }
 
-TEST(DSchedule, PtrOperatorLessThanOneNullReturnsFalse)
+TEST(DSchedule, PtrOperatorLessThanOrdersNullBeforeValue)
 {
     DSchedule::Ptr nullPtr;
     DSchedule::Ptr valid(new DSchedule);
     valid->setAllDay(false);
     valid->setDtStart(QDateTime(QDate(2025, 1, 1), QTime(8, 0, 0)));
-    EXPECT_FALSE(nullPtr < valid);
+    EXPECT_TRUE(nullPtr < valid);
     EXPECT_FALSE(valid < nullPtr);
 }
 
