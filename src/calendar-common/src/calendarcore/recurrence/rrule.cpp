@@ -66,7 +66,16 @@ bool RRule::parse(const QString &text, bool allowInvalidUntil)
 {
     const QByteArray bytes = text.trimmed().toUpper().toLatin1();
     icalerror_clear_errno();
+#if ICAL_MAJOR_VERSION >= 4
+    auto rulePtr = std::unique_ptr<icalrecurrencetype, decltype(&icalrecurrencetype_unref)>(
+        icalrecurrencetype_new_from_string(bytes.constData()), icalrecurrencetype_unref);
+    if (!rulePtr) {
+        return false;
+    }
+    icalrecurrencetype &rule = *rulePtr;
+#else
     auto rule = icalrecurrencetype_from_string(bytes.constData());
+#endif
     if (icalerrno != ICAL_NO_ERROR || rule.freq < ICAL_SECONDLY_RECURRENCE || rule.freq > ICAL_YEARLY_RECURRENCE) {
         return false;
     }
@@ -221,14 +230,27 @@ QList<QDateTime> RRule::occurrences(const QDateTime &from, const QDateTime &thro
         return found;
     }
 
-    auto recurrence = icalrecurrencetype_from_string(rrule().toLatin1().constData());
     // Run libical's iterator in wall-clock time. Qt applies the event's time
     // zone when we materialize each result, including historical DST offsets.
+#if ICAL_MAJOR_VERSION >= 4
+    auto recurrencePtr = std::unique_ptr<icalrecurrencetype, decltype(&icalrecurrencetype_unref)>(
+        icalrecurrencetype_new_from_string(rrule().toLatin1().constData()), icalrecurrencetype_unref);
+    if (!recurrencePtr) {
+        return {};
+    }
+    recurrencePtr->until = icaltime_null_time();
+    // Count valid occurrences after resolving wall times so DST gaps do not consume COUNT.
+    recurrencePtr->count = 0;
+    auto recurrenceIterator = icalrecur_iterator_new(recurrencePtr.get(), localFields(m_start, m_allDay));
+#else
+    auto recurrence = icalrecurrencetype_from_string(rrule().toLatin1().constData());
     recurrence.until = icaltime_null_time();
     // Count valid occurrences after resolving wall times so DST gaps do not consume COUNT.
     recurrence.count = 0;
+    auto recurrenceIterator = icalrecur_iterator_new(recurrence, localFields(m_start, m_allDay));
+#endif
     std::unique_ptr<icalrecur_iterator, decltype(&icalrecur_iterator_free)> iterator(
-        icalrecur_iterator_new(recurrence, localFields(m_start, m_allDay)), icalrecur_iterator_free);
+        recurrenceIterator, icalrecur_iterator_free);
     if (!iterator) {
         return {};
     }

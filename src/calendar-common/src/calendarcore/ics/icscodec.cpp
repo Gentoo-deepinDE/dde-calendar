@@ -25,6 +25,15 @@ constexpr char SchedulingIdProperty[] = "X-KDE-LIBKCAL-ID";
 using Component = std::unique_ptr<icalcomponent, decltype(&icalcomponent_free)>;
 using TimeZone = std::unique_ptr<icaltimezone, void (*)(icaltimezone *)>;
 
+icalcomponent *cloneComponent(icalcomponent *component)
+{
+#if ICAL_MAJOR_VERSION >= 4
+    return icalcomponent_clone(component);
+#else
+    return icalcomponent_new_clone(component);
+#endif
+}
+
 QByteArray bytes(const QString &text) { return text.toUtf8(); }
 QString text(const char *value) { return QString::fromUtf8(value); }
 
@@ -469,7 +478,7 @@ struct IcsCodec::Reader {
                 continue;
             }
             TimeZone owner(icaltimezone_new(), [](icaltimezone *value) { icaltimezone_free(value, 1); });
-            Component clone(icalcomponent_new_clone(zone), icalcomponent_free);
+            Component clone(cloneComponent(zone), icalcomponent_free);
             if (icaltimezone_set_component(owner.get(), clone.get())) {
                 clone.release();
                 const QByteArray zoneId = icaltimezone_get_tzid(owner.get());
@@ -700,7 +709,7 @@ struct IcsCodec::Writer {
         auto builtin = icaltimezone_get_builtin_timezone(id.constData());
         auto source = builtin ? icaltimezone_get_component(builtin) : nullptr;
         if (source) {
-            auto clone = icalcomponent_new_clone(source);
+            auto clone = cloneComponent(source);
             auto property = icalcomponent_get_first_property(clone, ICAL_TZID_PROPERTY);
             if (property) {
                 icalproperty_set_tzid(property, id.constData());
